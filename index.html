@@ -1,0 +1,600 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Loan Tracker</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display&family=DM+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0d0f14;
+    --surface: #13161d;
+    --surface2: #1a1f2a;
+    --border: #252b38;
+    --accent: #e8c97a;
+    --accent2: #4fc3a1;
+    --danger: #e06b6b;
+    --warn: #f59e42;
+    --text: #e8e8e8;
+    --muted: #6b7280;
+    --mono: 'DM Mono', monospace;
+    --serif: 'DM Serif Display', serif;
+    --sans: 'Instrument Sans', sans-serif;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { background: var(--bg); color: var(--text); font-family: var(--sans); min-height: 100vh; padding: 24px 16px 80px; }
+
+  .header { max-width: 720px; margin: 0 auto 32px; border-bottom: 1px solid var(--border); padding-bottom: 20px; }
+  .header-title { font-family: var(--serif); font-size: 2rem; color: var(--accent); line-height: 1; }
+  .header-sub { font-family: var(--mono); font-size: 0.7rem; color: var(--muted); letter-spacing: 0.12em; text-transform: uppercase; margin-top: 4px; }
+
+  .summary { max-width: 720px; margin: 0 auto 24px; display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 16px; position: relative; overflow: hidden; }
+  .card::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; }
+  .card-total::before { background: var(--accent); }
+  .card-month::before { background: var(--danger); }
+  .card-count::before { background: var(--accent2); }
+  .card-label { font-family: var(--mono); font-size: 0.65rem; color: var(--muted); letter-spacing: 0.1em; text-transform: uppercase; margin-bottom: 8px; }
+  .card-value { font-family: var(--serif); font-size: 1.4rem; color: var(--text); line-height: 1; }
+  .card-value span { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); display: block; margin-top: 4px; }
+
+  .section { max-width: 720px; margin: 0 auto 24px; }
+  .section-title { font-family: var(--mono); font-size: 0.7rem; letter-spacing: 0.12em; text-transform: uppercase; color: var(--muted); margin-bottom: 14px; }
+
+  /* Loan card */
+  .loan-item { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; margin-bottom: 12px; overflow: hidden; transition: border-color 0.2s; }
+  .loan-item:hover { border-color: #363d4e; }
+  .loan-header { display: grid; grid-template-columns: 1fr auto; gap: 10px; align-items: start; padding: 18px 18px 14px; position: relative; }
+  .loan-stripe { position: absolute; left: 0; top: 0; bottom: 0; width: 3px; }
+  .loan-stripe-affirm { background: #7b8ff7; }
+  .loan-stripe-acmi { background: var(--accent2); }
+  .loan-stripe-bestbuy { background: var(--warn); }
+  .loan-name { font-size: 0.95rem; font-weight: 600; margin-bottom: 3px; padding-left: 10px; }
+  .loan-meta { font-family: var(--mono); font-size: 0.68rem; color: var(--muted); padding-left: 10px; display: flex; gap: 10px; flex-wrap: wrap; }
+  .loan-meta b { color: #8fa0be; }
+  .loan-balance { font-family: var(--serif); font-size: 1.2rem; text-align: right; white-space: nowrap; }
+  .loan-payment { font-family: var(--mono); font-size: 0.7rem; color: var(--danger); text-align: right; margin-top: 2px; }
+
+  .loan-progress { padding: 0 18px 4px; }
+  .progress-track { background: var(--surface2); border-radius: 99px; height: 5px; overflow: hidden; }
+  .progress-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--accent2), var(--accent)); transition: width 0.6s ease; }
+  .progress-labels { display: flex; justify-content: space-between; font-family: var(--mono); font-size: 0.62rem; color: var(--muted); margin-top: 5px; }
+
+  .loan-actions { display: flex; gap: 8px; padding: 12px 18px 16px; }
+  .btn { font-family: var(--sans); font-size: 0.75rem; font-weight: 500; border: 1px solid var(--border); border-radius: 8px; padding: 6px 12px; cursor: pointer; background: transparent; color: var(--muted); transition: all 0.15s; }
+  .btn:hover { border-color: #4a5568; color: var(--text); background: var(--surface2); }
+  .btn-accent { border-color: var(--accent2); color: var(--accent2); }
+  .btn-accent:hover { background: rgba(79,195,161,0.1); }
+  .btn-warn { border-color: var(--warn); color: var(--warn); }
+  .btn-warn:hover { background: rgba(245,158,66,0.1); }
+  .btn-danger:hover { border-color: var(--danger); color: var(--danger); background: rgba(224,107,107,0.07); }
+  .btn-primary { background: var(--accent); color: #0d0f14; border-color: var(--accent); font-weight: 600; padding: 9px 18px; font-size: 0.8rem; }
+  .btn-primary:hover { background: #f0d58e; }
+
+  /* Payoff calculator panel */
+  .calc-panel { background: var(--surface2); border-top: 1px solid var(--border); padding: 16px 18px; display: none; }
+  .calc-panel.open { display: block; animation: fadeIn 0.2s ease; }
+  .calc-title { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 12px; }
+  .calc-row { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .calc-group label { display: block; font-family: var(--mono); font-size: 0.6rem; letter-spacing: 0.08em; text-transform: uppercase; color: var(--muted); margin-bottom: 5px; }
+  .calc-input { width: 100%; background: var(--surface); border: 1px solid var(--border); border-radius: 6px; padding: 8px 10px; color: var(--text); font-family: var(--mono); font-size: 0.85rem; outline: none; transition: border-color 0.2s; }
+  .calc-input:focus { border-color: var(--accent); }
+  .calc-result { background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 12px 14px; margin-top: 4px; }
+  .calc-result-row { display: flex; justify-content: space-between; align-items: center; font-family: var(--mono); font-size: 0.72rem; color: var(--muted); padding: 4px 0; border-bottom: 1px solid var(--border); }
+  .calc-result-row:last-child { border-bottom: none; }
+  .calc-result-row b { color: var(--accent2); font-size: 0.85rem; }
+  .calc-result-row.highlight b { color: var(--accent); }
+  .calc-result-row.urgent b { color: var(--danger); }
+
+  /* Best Buy deferred warning */
+  .deferred-banner { background: rgba(245,158,66,0.08); border: 1px solid rgba(245,158,66,0.3); border-radius: 10px; padding: 14px 16px; margin-bottom: 12px; max-width: 720px; margin-left: auto; margin-right: auto; }
+  .deferred-banner-title { font-family: var(--mono); font-size: 0.68rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--warn); margin-bottom: 6px; }
+  .deferred-banner-text { font-size: 0.82rem; color: #d4a96a; line-height: 1.5; }
+  .countdown { font-family: var(--serif); font-size: 1.3rem; color: var(--warn); }
+
+  /* Deferred sub-balances */
+  .promo-list { padding: 0 18px 14px; }
+  .promo-item { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); font-size: 0.82rem; }
+  .promo-item:last-child { border-bottom: none; }
+  .promo-name { color: var(--text); }
+  .promo-amount { font-family: var(--mono); font-size: 0.8rem; color: var(--warn); }
+
+  /* Modal */
+  .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); backdrop-filter: blur(4px); z-index: 100; display: flex; align-items: flex-end; justify-content: center; animation: fadeIn 0.2s ease; }
+  .modal { background: var(--surface); border: 1px solid var(--border); border-radius: 20px 20px 0 0; padding: 28px 24px 32px; width: 100%; max-width: 480px; animation: slideUp 0.3s cubic-bezier(.4,0,.2,1); max-height: 90vh; overflow-y: auto; }
+  .modal-title { font-family: var(--serif); font-size: 1.4rem; color: var(--accent); margin-bottom: 20px; }
+  .form-group { margin-bottom: 14px; }
+  .form-label { display: block; font-family: var(--mono); font-size: 0.65rem; letter-spacing: 0.1em; text-transform: uppercase; color: var(--muted); margin-bottom: 6px; }
+  .form-input { width: 100%; background: var(--surface2); border: 1px solid var(--border); border-radius: 8px; padding: 10px 12px; color: var(--text); font-family: var(--sans); font-size: 0.9rem; outline: none; transition: border-color 0.2s; }
+  .form-input:focus { border-color: var(--accent); }
+  .form-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .modal-actions { display: flex; gap: 10px; margin-top: 20px; }
+
+  .alert { max-width: 720px; margin: 0 auto 10px; background: rgba(224,107,107,0.1); border: 1px solid rgba(224,107,107,0.3); border-radius: 10px; padding: 12px 16px; font-size: 0.8rem; color: #e89a9a; font-family: var(--mono); }
+
+  .fab { position: fixed; bottom: 24px; right: 24px; background: var(--accent); color: #0d0f14; border: none; border-radius: 16px; padding: 14px 22px; font-family: var(--sans); font-size: 0.85rem; font-weight: 700; cursor: pointer; box-shadow: 0 4px 24px rgba(232,201,122,0.3); transition: all 0.2s; z-index: 50; }
+  .fab:hover { background: #f0d58e; transform: translateY(-2px); }
+
+  @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+  @keyframes slideUp { from { transform: translateY(30px); opacity: 0; } to { transform: translateY(0); opacity: 1; } }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="header-title">Loan Tracker</div>
+  <div class="header-sub">Personal Debt Dashboard</div>
+</div>
+
+<div class="summary">
+  <div class="card card-total">
+    <div class="card-label">Total Debt</div>
+    <div class="card-value" id="s-total">—<span>outstanding</span></div>
+  </div>
+  <div class="card card-month">
+    <div class="card-label">Monthly Due</div>
+    <div class="card-value" id="s-month">—<span>per month</span></div>
+  </div>
+  <div class="card card-count">
+    <div class="card-label">Accounts</div>
+    <div class="card-value" id="s-count">—<span>active</span></div>
+  </div>
+</div>
+
+<div id="alert-zone"></div>
+
+<!-- Best Buy deferred warning -->
+<div class="deferred-banner" id="bb-banner" style="display:none">
+  <div class="deferred-banner-title">⚠️ Deferred Interest Deadline</div>
+  <div class="deferred-banner-text">
+    Best Buy Visa promotional balances must be paid in full by <b>May 18, 2027</b> or all accrued interest will be charged retroactively.<br>
+    <span class="countdown" id="bb-countdown"></span> days remaining
+  </div>
+</div>
+
+<div class="section">
+  <div class="section-title">Active Accounts</div>
+  <div id="loan-list"></div>
+</div>
+
+<button class="fab" onclick="openAdd()">+ Add Loan</button>
+
+<!-- Add/Edit Modal -->
+<div class="overlay" id="modal-add" style="display:none" onclick="if(event.target===this)closeAdd()">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">New Loan</div>
+    <div class="form-group">
+      <label class="form-label">Account Name</label>
+      <input class="form-input" id="f-name" placeholder="e.g. Affirm — iPhone 16 Pro" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Lender</label>
+      <input class="form-input" id="f-bank" placeholder="Affirm, Apple Card, Best Buy Visa…" />
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Current Balance ($)</label>
+        <input class="form-input" id="f-balance" type="number" step="0.01" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Original Amount ($)</label>
+        <input class="form-input" id="f-original" type="number" step="0.01" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Monthly Payment ($)</label>
+        <input class="form-input" id="f-payment" type="number" step="0.01" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Payments Remaining</label>
+        <input class="form-input" id="f-remaining" type="number" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">APR (%)</label>
+        <input class="form-input" id="f-rate" type="number" step="0.01" placeholder="0" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Next Due Date</label>
+        <input class="form-input" id="f-nextdate" type="date" />
+      </div>
+    </div>
+    <div class="form-row">
+      <div class="form-group">
+        <label class="form-label">Account # (last 4)</label>
+        <input class="form-input" id="f-acct" maxlength="4" placeholder="1234" />
+      </div>
+      <div class="form-group">
+        <label class="form-label">Type</label>
+        <select class="form-input" id="f-type">
+          <option value="installment">Installment (0% APR)</option>
+          <option value="deferred">Deferred Interest</option>
+          <option value="revolving">Revolving</option>
+        </select>
+      </div>
+    </div>
+    <div class="form-group" id="f-deadline-group" style="display:none">
+      <label class="form-label">Promo Deadline</label>
+      <input class="form-input" id="f-deadline" type="date" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closeAdd()">Cancel</button>
+      <button class="btn-primary btn" onclick="saveLoan()" style="flex:1">Save</button>
+    </div>
+  </div>
+</div>
+
+<!-- Pay Modal -->
+<div class="overlay" id="modal-pay" style="display:none" onclick="if(event.target===this)closePay()">
+  <div class="modal">
+    <div class="modal-title">Record Payment</div>
+    <div id="pay-details"></div>
+    <div class="form-group">
+      <label class="form-label">Payment Amount ($)</label>
+      <input class="form-input" id="p-amount" type="number" step="0.01" />
+    </div>
+    <div class="form-group">
+      <label class="form-label">Next Due Date</label>
+      <input class="form-input" id="p-next" type="date" />
+    </div>
+    <div class="modal-actions">
+      <button class="btn" onclick="closePay()">Cancel</button>
+      <button class="btn-primary btn" onclick="confirmPay()">Confirm</button>
+    </div>
+  </div>
+</div>
+
+<script>
+const STORAGE_KEY = 'loans_v3';
+let loans = [];
+let editId = null;
+let payId = null;
+
+const DEFAULT_LOANS = [
+  {
+    id: 1, name: 'Affirm — iPhone 16 Pro', bank: 'Affirm', acct: '',
+    balance: 930.62, original: 1196.54, payment: 33.24, remaining: 28,
+    rate: 0, nextDate: '2026-07-06', type: 'installment', deadline: null
+  },
+  {
+    id: 2, name: 'ACMI — Apple Watch Ultra 3', bank: 'Apple Card', acct: '',
+    balance: 462.00, original: 504.00, payment: 42.00, remaining: 11,
+    rate: 0, nextDate: '2026-06-30', type: 'installment', deadline: null
+  },
+  {
+    id: 3, name: 'ACMI — MacBook Air', bank: 'Apple Card', acct: '',
+    balance: 690.84, original: 829.00, payment: 69.08, remaining: 10,
+    rate: 0, nextDate: '2026-06-30', type: 'installment', deadline: null
+  },
+  {
+    id: 4, name: 'ACMI — AirPods Max 2', bank: 'Apple Card', acct: '',
+    balance: 457.50, original: 549.00, payment: 91.50, remaining: 5,
+    rate: 0, nextDate: '2026-06-30', type: 'installment', deadline: null
+  },
+  {
+    id: 5, name: 'Best Buy Visa — Deferred Promos', bank: 'Citi / Best Buy', acct: '9825',
+    balance: 1614.18, original: 1614.18, payment: 31.27, remaining: null,
+    rate: 0, nextDate: '2026-06-17', type: 'deferred', deadline: '2027-05-18',
+    promos: [
+      { name: 'Ray-Ban Meta Wayfarer Gen 2', amount: 413.71 },
+      { name: 'Sonicare 9900 Prestige', amount: 359.28 },
+      { name: 'Sonicare Power Flosser 3000', amount: 87.09 },
+      { name: 'MagSafe Cable 2M', amount: 38.09 },
+    ]
+  }
+];
+
+function load() {
+  try { loans = JSON.parse(localStorage.getItem(STORAGE_KEY)) || []; } catch { loans = []; }
+  if (!loans.length) { loans = DEFAULT_LOANS; save(); }
+  render();
+}
+
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(loans)); }
+
+function fmt(n) {
+  if (n === null || n === undefined) return '—';
+  return n.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 });
+}
+function fmtc(n) {
+  if (n === null || n === undefined) return '—';
+  return n.toLocaleString('en-US', { style: 'currency', currency: 'USD', minimumFractionDigits: 2 });
+}
+
+function pct(loan) {
+  if (!loan.original || !loan.balance) return 0;
+  return Math.min(100, Math.round((1 - loan.balance / loan.original) * 100));
+}
+
+function daysUntil(dateStr) {
+  if (!dateStr) return null;
+  const d = new Date(dateStr);
+  const today = new Date(); today.setHours(0,0,0,0);
+  return Math.round((d - today) / 86400000);
+}
+
+function stripeClass(loan) {
+  if (loan.bank.toLowerCase().includes('affirm')) return 'loan-stripe-affirm';
+  if (loan.bank.toLowerCase().includes('apple')) return 'loan-stripe-acmi';
+  return 'loan-stripe-bestbuy';
+}
+
+// Early payoff calc for 0% installment
+function calcInstallment(balance, payment, extraMonthly, lumpSum) {
+  let bal = balance - (lumpSum || 0);
+  if (bal <= 0) return { months: 0, saved: 0 };
+  let months = 0;
+  const monthlyPay = payment + (extraMonthly || 0);
+  while (bal > 0 && months < 600) {
+    bal -= monthlyPay;
+    months++;
+  }
+  const origMonths = Math.ceil(balance / payment);
+  return { months: Math.max(0, months), savedMonths: origMonths - months };
+}
+
+// Deferred interest calc: how much per month to clear by deadline
+function calcDeferred(promoBalance, deadline) {
+  const days = daysUntil(deadline);
+  if (!days || days <= 0) return null;
+  const months = Math.floor(days / 30.44);
+  return { months, needed: promoBalance / months };
+}
+
+function renderCalc(loan) {
+  if (loan.type === 'deferred') {
+    const promoTotal = loan.promos ? loan.promos.reduce((a,p) => a+p.amount, 0) : loan.balance;
+    const r = calcDeferred(promoTotal, loan.deadline);
+    if (!r) return '';
+    const days = daysUntil(loan.deadline);
+    return `
+      <div class="calc-panel" id="calc-${loan.id}">
+        <div class="calc-title">Deferred Interest Calculator</div>
+        <div class="calc-result">
+          <div class="calc-result-row urgent">Promo balance to clear <b>${fmtc(promoTotal)}</b></div>
+          <div class="calc-result-row urgent">Days until deadline <b>${days}</b></div>
+          <div class="calc-result-row highlight">Monthly needed to pay off in time <b>${fmtc(r.needed)}/mo</b></div>
+          <div class="calc-result-row">Months remaining <b>${r.months}</b></div>
+        </div>
+        <div style="font-family:var(--mono);font-size:0.62rem;color:var(--muted);margin-top:10px;line-height:1.6">
+          If not paid by May 18, 2027 — all accrued interest will be charged retroactively at the card's regular APR.
+        </div>
+      </div>`;
+  }
+
+  return `
+    <div class="calc-panel" id="calc-${loan.id}">
+      <div class="calc-title">Early Payoff Calculator</div>
+      <div class="calc-row">
+        <div class="calc-group">
+          <label>Extra / month ($)</label>
+          <input class="calc-input" id="extra-${loan.id}" type="number" placeholder="0" oninput="updateCalc(${loan.id})" />
+        </div>
+        <div class="calc-group">
+          <label>One-time lump sum ($)</label>
+          <input class="calc-input" id="lump-${loan.id}" type="number" placeholder="0" oninput="updateCalc(${loan.id})" />
+        </div>
+      </div>
+      <div class="calc-result" id="calc-result-${loan.id}">
+        <div class="calc-result-row">Payments remaining <b>${loan.remaining || Math.ceil(loan.balance / loan.payment)}</b></div>
+        <div class="calc-result-row">Paid off in <b>${loan.remaining || Math.ceil(loan.balance / loan.payment)} mo (no extra)</b></div>
+        <div class="calc-result-row highlight">Enter amounts above to see savings</div>
+      </div>
+    </div>`;
+}
+
+function updateCalc(id) {
+  const loan = loans.find(l => l.id === id);
+  if (!loan) return;
+  const extra = parseFloat(document.getElementById('extra-'+id)?.value) || 0;
+  const lump = parseFloat(document.getElementById('lump-'+id)?.value) || 0;
+  const orig = loan.remaining || Math.ceil(loan.balance / loan.payment);
+  const r = calcInstallment(loan.balance, loan.payment, extra, lump);
+  const el = document.getElementById('calc-result-'+id);
+  if (!el) return;
+  const newMonths = Math.max(0, r.months);
+  el.innerHTML = `
+    <div class="calc-result-row">Original payoff <b>${orig} payments</b></div>
+    <div class="calc-result-row highlight">With extra — paid off in <b>${newMonths} payments</b></div>
+    <div class="calc-result-row highlight">Saves <b>${orig - newMonths} months</b></div>
+    ${lump > 0 ? `<div class="calc-result-row">After lump sum, balance <b>${fmtc(Math.max(0, loan.balance - lump))}</b></div>` : ''}
+    <div class="calc-result-row" style="color:var(--muted);font-size:0.65rem">Since APR is 0%, no interest savings — only time saved.</div>
+  `;
+}
+
+function toggleCalc(id) {
+  const el = document.getElementById('calc-'+id);
+  if (!el) return;
+  el.classList.toggle('open');
+}
+
+function render() {
+  // Summary
+  const total = loans.reduce((a,l) => a + (l.balance||0), 0);
+  const monthly = loans.reduce((a,l) => a + (l.payment||0), 0);
+  document.getElementById('s-total').innerHTML = fmt(total) + '<span>outstanding</span>';
+  document.getElementById('s-month').innerHTML = fmt(monthly) + '<span>per month</span>';
+  document.getElementById('s-count').innerHTML = loans.length + '<span>active</span>';
+
+  // Alerts
+  const az = document.getElementById('alert-zone');
+  const soon = loans.filter(l => { const d = daysUntil(l.nextDate); return d !== null && d >= 0 && d <= 5; });
+  az.innerHTML = soon.map(l => {
+    const d = daysUntil(l.nextDate);
+    return `<div class="alert" style="max-width:720px;margin:0 auto 10px">⚠️ <b>${l.name}</b> — payment due in ${d} day${d===1?'':'s'} · ${fmtc(l.payment)}</div>`;
+  }).join('');
+
+  // Best Buy banner
+  const bb = loans.find(l => l.type === 'deferred' && l.deadline);
+  const bbb = document.getElementById('bb-banner');
+  if (bb) {
+    bbb.style.display = 'block';
+    document.getElementById('bb-countdown').textContent = daysUntil(bb.deadline);
+  } else {
+    bbb.style.display = 'none';
+  }
+
+  // Loans
+  const el = document.getElementById('loan-list');
+  el.innerHTML = loans.map(l => {
+    const p = pct(l);
+    const days = daysUntil(l.nextDate);
+    const daysLabel = days === null ? '' : days < 0 ? `<b style="color:var(--danger)">PAST DUE</b>` : days === 0 ? `<b style="color:var(--danger)">due today</b>` : days <= 5 ? `<b style="color:var(--warn)">due in ${days}d</b>` : `due in ${days}d`;
+    const acctLabel = l.acct ? `····${l.acct}` : '';
+
+    const promoSection = (l.type === 'deferred' && l.promos) ? `
+      <div class="promo-list">
+        ${l.promos.map(pr => `<div class="promo-item"><span class="promo-name">${pr.name}</span><span class="promo-amount">${fmtc(pr.amount)}</span></div>`).join('')}
+      </div>` : '';
+
+    const calcBtn = l.type === 'deferred'
+      ? `<button class="btn btn-warn" onclick="toggleCalc(${l.id})">📊 Deadline Calc</button>`
+      : `<button class="btn btn-accent" onclick="toggleCalc(${l.id})">📊 Early Payoff</button>`;
+
+    return `<div class="loan-item">
+      <div class="loan-header">
+        <div class="loan-stripe ${stripeClass(l)}"></div>
+        <div>
+          <div class="loan-name">${l.name}</div>
+          <div class="loan-meta">
+            <span><b>${l.bank}</b></span>
+            ${acctLabel ? `<span>${acctLabel}</span>` : ''}
+            ${l.rate ? `<span>${l.rate}% APR</span>` : `<span>0% APR</span>`}
+            ${l.nextDate ? `<span>${daysLabel}</span>` : ''}
+            ${l.remaining ? `<span>${l.remaining} payments left</span>` : ''}
+          </div>
+        </div>
+        <div>
+          <div class="loan-balance">${fmt(l.balance)}</div>
+          <div class="loan-payment">−${fmtc(l.payment)}/mo</div>
+        </div>
+      </div>
+      <div class="loan-progress">
+        <div class="progress-track"><div class="progress-fill" style="width:${p}%"></div></div>
+        <div class="progress-labels"><span>${p}% paid</span><span>orig. ${fmt(l.original)}</span></div>
+      </div>
+      ${promoSection}
+      <div class="loan-actions">
+        <button class="btn btn-accent" onclick="openPay(${l.id})">💳 Payment</button>
+        ${calcBtn}
+        <button class="btn" onclick="openEdit(${l.id})">✏️</button>
+        <button class="btn btn-danger" onclick="deleteLoan(${l.id})">✕</button>
+      </div>
+      ${renderCalc(l)}
+    </div>`;
+  }).join('');
+}
+
+// Add/Edit
+document.addEventListener('change', function(e) {
+  if (e.target.id === 'f-type') {
+    document.getElementById('f-deadline-group').style.display = e.target.value === 'deferred' ? 'block' : 'none';
+  }
+});
+
+function openAdd() {
+  editId = null;
+  document.getElementById('modal-title').textContent = 'New Loan';
+  ['f-name','f-bank','f-balance','f-original','f-payment','f-remaining','f-rate','f-nextdate','f-acct','f-deadline'].forEach(id => {
+    const el = document.getElementById(id); if (el) el.value = '';
+  });
+  document.getElementById('f-type').value = 'installment';
+  document.getElementById('f-deadline-group').style.display = 'none';
+  document.getElementById('modal-add').style.display = 'flex';
+}
+
+function openEdit(id) {
+  const l = loans.find(x => x.id === id); if (!l) return;
+  editId = id;
+  document.getElementById('modal-title').textContent = 'Edit Loan';
+  document.getElementById('f-name').value = l.name || '';
+  document.getElementById('f-bank').value = l.bank || '';
+  document.getElementById('f-balance').value = l.balance || '';
+  document.getElementById('f-original').value = l.original || '';
+  document.getElementById('f-payment').value = l.payment || '';
+  document.getElementById('f-remaining').value = l.remaining || '';
+  document.getElementById('f-rate').value = l.rate || '';
+  document.getElementById('f-nextdate').value = l.nextDate || '';
+  document.getElementById('f-acct').value = l.acct || '';
+  document.getElementById('f-type').value = l.type || 'installment';
+  document.getElementById('f-deadline').value = l.deadline || '';
+  document.getElementById('f-deadline-group').style.display = l.type === 'deferred' ? 'block' : 'none';
+  document.getElementById('modal-add').style.display = 'flex';
+}
+
+function closeAdd() { document.getElementById('modal-add').style.display = 'none'; }
+
+function saveLoan() {
+  const name = document.getElementById('f-name').value.trim();
+  if (!name) { alert('Enter account name'); return; }
+  const data = {
+    name,
+    bank: document.getElementById('f-bank').value.trim(),
+    balance: parseFloat(document.getElementById('f-balance').value) || 0,
+    original: parseFloat(document.getElementById('f-original').value) || 0,
+    payment: parseFloat(document.getElementById('f-payment').value) || 0,
+    remaining: parseInt(document.getElementById('f-remaining').value) || null,
+    rate: parseFloat(document.getElementById('f-rate').value) || 0,
+    nextDate: document.getElementById('f-nextdate').value,
+    acct: document.getElementById('f-acct').value.trim(),
+    type: document.getElementById('f-type').value,
+    deadline: document.getElementById('f-deadline').value || null,
+  };
+  if (editId) {
+    const i = loans.findIndex(x => x.id === editId);
+    loans[i] = { ...loans[i], ...data };
+  } else {
+    loans.push({ id: Date.now(), ...data });
+  }
+  save(); render(); closeAdd();
+}
+
+function deleteLoan(id) {
+  if (!confirm('Remove this account?')) return;
+  loans = loans.filter(x => x.id !== id);
+  save(); render();
+}
+
+// Pay
+function openPay(id) {
+  const l = loans.find(x => x.id === id); if (!l) return;
+  payId = id;
+  document.getElementById('pay-details').innerHTML = `
+    <div style="background:var(--surface2);border:1px solid var(--border);border-radius:8px;padding:12px;margin-bottom:14px;display:flex;justify-content:space-between;align-items:center">
+      <div>
+        <div style="font-weight:600;font-size:0.9rem">${l.name}</div>
+        <div style="font-family:var(--mono);font-size:0.68rem;color:var(--muted)">${l.bank}${l.acct ? ' ····'+l.acct : ''}</div>
+      </div>
+      <div style="font-family:var(--serif);font-size:1.1rem;color:var(--accent)">${fmtc(l.balance)}</div>
+    </div>`;
+  document.getElementById('p-amount').value = l.payment || '';
+  if (l.nextDate) {
+    const d = new Date(l.nextDate); d.setMonth(d.getMonth()+1);
+    document.getElementById('p-next').value = d.toISOString().split('T')[0];
+  }
+  document.getElementById('modal-pay').style.display = 'flex';
+}
+
+function closePay() { document.getElementById('modal-pay').style.display = 'none'; }
+
+function confirmPay() {
+  const amount = parseFloat(document.getElementById('p-amount').value);
+  const nextDate = document.getElementById('p-next').value;
+  if (!amount) { alert('Enter payment amount'); return; }
+  const i = loans.findIndex(x => x.id === payId);
+  if (i === -1) return;
+  loans[i].balance = Math.max(0, (loans[i].balance||0) - amount);
+  if (loans[i].remaining) loans[i].remaining = Math.max(0, loans[i].remaining - 1);
+  if (nextDate) loans[i].nextDate = nextDate;
+  if (loans[i].balance === 0) {
+    if (confirm('🎉 Loan paid off! Remove from dashboard?')) loans.splice(i, 1);
+  }
+  save(); render(); closePay();
+}
+
+load();
+</script>
+</body>
+</html>
